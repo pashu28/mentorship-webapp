@@ -8,6 +8,7 @@ import TaskDetailScreen from "./components/TaskDetailScreen";
 import { mainTasks as initialTasks, goalRingsData, type MainTask } from "@/mocks/taskDashboard";
 import { BADGE_DEFS, CREDITS_PER_TASK } from "@/mocks/achievements";
 import { useTheme } from "@/hooks/useTheme";
+import { mentorPhoto } from "@/mocks/mentorPhotos";
 
 function calcCredits(tasksCompleted: number): number {
   const fromTasks = tasksCompleted * CREDITS_PER_TASK;
@@ -38,7 +39,7 @@ function getBookedMentorInfo() {
       if (resolvedName) {
         const nameParts = resolvedName.split(" ");
         const avatar = nameParts.map((p: string) => p[0]).join("").slice(0, 2).toUpperCase();
-        const photo = m.photo ?? m.avatar ?? null;
+        const photo: string | null = mentorPhoto(resolvedName, m.photo ?? m.avatar);
         return { name: resolvedName, avatar, title: resolvedRole, photo };
       }
     }

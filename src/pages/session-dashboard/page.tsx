@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import AppLayout from "@/components/feature/AppLayout";
 import { scheduledSessions } from "@/mocks/sessions";
+import { mentorPhoto } from "@/mocks/mentorPhotos";
 import { useTheme } from "@/hooks/useTheme";
 
 const STATUS_CONFIG = {
@@ -69,7 +70,7 @@ export default function SessionDashboardPage() {
           mentorName: bookedMentor.name,
           mentorRole: bookedMentor.role,
           mentorCompany: bookedMentor.company,
-          mentorPhoto: bookedMentor.photo,
+          mentorPhoto: mentorPhoto(bookedMentor.name, bookedMentor.photo),
           time: bookedMentor.time || rawTodaySession.time,
         }
       : rawTodaySession;

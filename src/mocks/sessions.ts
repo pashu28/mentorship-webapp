@@ -1,3 +1,4 @@
+import { mentorPhoto } from "./mentorPhotos";
 export const scheduledSessions = [
   {
     id: 1,
@@ -11,7 +12,7 @@ export const scheduledSessions = [
     mentorName: "Sarah Chen",
     mentorRole: "Senior UX Designer",
     mentorCompany: "Figma",
-    mentorPhoto: "https://readdy.ai/api/search-image?query=professional%20headshot%20of%20asian%20woman%20smiling%20warmly%2C%20soft%20studio%20lighting%2C%20clean%20white%20background%2C%20business%20casual%20attire%2C%20confident%20expression%2C%20high%20quality%20portrait%20photography&width=400&height=400&seq=mentor1&orientation=squarish",
+    mentorPhoto: mentorPhoto("Sarah Chen"),
     agenda: [
       "Intro & goal alignment (5 min)",
       "Review portfolio & current projects (20 min)",
@@ -37,7 +38,7 @@ export const scheduledSessions = [
     mentorName: "Sarah Chen",
     mentorRole: "Senior UX Designer",
     mentorCompany: "Figma",
-    mentorPhoto: "https://readdy.ai/api/search-image?query=professional%20headshot%20of%20asian%20woman%20smiling%20warmly%2C%20soft%20studio%20lighting%2C%20clean%20white%20background%2C%20business%20casual%20attire%2C%20confident%20expression%2C%20high%20quality%20portrait%20photography&width=400&height=400&seq=mentor1&orientation=squarish",
+    mentorPhoto: mentorPhoto("Sarah Chen"),
     agenda: [
       "Quick check-in on last session tasks (5 min)",
       "Live Figma walkthrough — Auto Layout (20 min)",
@@ -62,7 +63,7 @@ export const scheduledSessions = [
     mentorName: "Marcus Williams",
     mentorRole: "Staff Engineer",
     mentorCompany: "Stripe",
-    mentorPhoto: "https://readdy.ai/api/search-image?query=professional%20headshot%20of%20black%20man%20smiling%20confidently%2C%20soft%20studio%20lighting%2C%20clean%20white%20background%2C%20business%20casual%20attire%2C%20approachable%20expression%2C%20high%20quality%20portrait%20photography&width=400&height=400&seq=mentor2&orientation=squarish",
+    mentorPhoto: mentorPhoto("Marcus Williams"),
     agenda: [
       "Review your LinkedIn profile together (15 min)",
       "Craft your outreach message template (15 min)",
@@ -87,7 +88,7 @@ export const scheduledSessions = [
     mentorName: "Sarah Chen",
     mentorRole: "Senior UX Designer",
     mentorCompany: "Figma",
-    mentorPhoto: "https://readdy.ai/api/search-image?query=professional%20headshot%20of%20asian%20woman%20smiling%20warmly%2C%20soft%20studio%20lighting%2C%20clean%20white%20background%2C%20business%20casual%20attire%2C%20confident%20expression%2C%20high%20quality%20portrait%20photography&width=400&height=400&seq=mentor1&orientation=squarish",
+    mentorPhoto: mentorPhoto("Sarah Chen"),
     agenda: [
       "Intro & background sharing (10 min)",
       "Define 3-month career goal (15 min)",
@@ -112,7 +113,7 @@ export const scheduledSessions = [
     mentorName: "Priya Sharma",
     mentorRole: "Product Manager",
     mentorCompany: "Notion",
-    mentorPhoto: "https://readdy.ai/api/search-image?query=professional%20headshot%20of%20indian%20woman%20smiling%20warmly%2C%20soft%20studio%20lighting%2C%20clean%20white%20background%2C%20business%20casual%20attire%2C%20intelligent%20expression%2C%20high%20quality%20portrait%20photography&width=400&height=400&seq=mentor3&orientation=squarish",
+    mentorPhoto: mentorPhoto("Priya Sharma"),
     agenda: [
       "Overview of UX research methods (15 min)",
       "When to use qual vs quant research (15 min)",

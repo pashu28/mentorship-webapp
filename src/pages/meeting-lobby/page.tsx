@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
+import { mentorPhoto, DEFAULT_MENTOR_PHOTO } from "@/mocks/mentorPhotos";
+import { loadCameraPrefs, saveCameraPrefs, openCamera, stopStream, type CameraFacing } from "@/lib/camera";
 
 /* ── Small toggle switch component ── */
 function ToggleSwitch({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
@@ -74,7 +76,7 @@ function getBookedMentor(): LobbyState {
           mentorName: resolvedName,
           mentorRole: m.role ?? m.mentorRole ?? "Mentor",
           mentorCompany: m.company ?? m.mentorCompany ?? "",
-          mentorPhoto: m.photo ?? m.mentorPhoto ?? "https://readdy.ai/api/search-image?query=professional%20headshot%20of%20a%20smiling%20mentor%2C%20soft%20studio%20lighting%2C%20clean%20white%20background%2C%20business%20casual%20attire%2C%20confident%20expression%2C%20high%20quality%20portrait%20photography&width=400&height=400&seq=mentor-default&orientation=squarish",
+          mentorPhoto: mentorPhoto(resolvedName, m.photo ?? m.mentorPhoto),
           date: m.date ?? "April 14, 2026",
           time: m.time ?? "10:00 AM",
         };
@@ -85,7 +87,7 @@ function getBookedMentor(): LobbyState {
     mentorName: "Your Mentor",
     mentorRole: "Mentor",
     mentorCompany: "",
-    mentorPhoto: "https://readdy.ai/api/search-image?query=professional%20headshot%20of%20a%20smiling%20mentor%2C%20soft%20studio%20lighting%2C%20clean%20white%20background%2C%20business%20casual%20attire%2C%20confident%20expression%2C%20high%20quality%20portrait%20photography&width=400&height=400&seq=mentor-default&orientation=squarish",
+    mentorPhoto: DEFAULT_MENTOR_PHOTO,
     date: "April 14, 2026",
     time: "10:00 AM",
   };
@@ -96,42 +98,80 @@ export default function MeetingLobbyPage() {
   const location = useLocation();
   const session: LobbyState = (location.state as LobbyState) || getBookedMentor();
 
-  const [micOn, setMicOn] = useState(true);
-  const [camOn, setCamOn] = useState(true);
-  const [mirrored, setMirrored] = useState(true);
+  const [initialPrefs] = useState(loadCameraPrefs);
+  const [micOn, setMicOn] = useState(initialPrefs.micOn);
+  const [camOn, setCamOn] = useState(initialPrefs.camOn);
+  const [facing, setFacing] = useState<CameraFacing>(initialPrefs.facing);
+  const [mirrored, setMirrored] = useState(initialPrefs.mirrored);
+  const [deviceId, setDeviceId] = useState<string | undefined>(initialPrefs.deviceId);
   const [camError, setCamError] = useState(false);
+  const [camLoading, setCamLoading] = useState(false);
+  const [camNotice, setCamNotice] = useState<string | null>(null);
+  const [cameraCount, setCameraCount] = useState(0);
   const [joining, setJoining] = useState(false);
   const [countdown, setCountdown] = useState<number | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
+  // Open (or re-open) the camera whenever it is switched on or the side changes.
   useEffect(() => {
-    if (camOn) {
-      setCamError(false);
-      navigator.mediaDevices
-        .getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
-        .then((stream) => {
-          streamRef.current = stream;
-          if (videoRef.current) {
-            videoRef.current.srcObject = stream;
-          }
-        })
-        .catch(() => {
-          setCamError(true);
-        });
-    } else {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((t) => t.stop());
-        streamRef.current = null;
-      }
-      if (videoRef.current) videoRef.current.srcObject = null;
+    let cancelled = false;
+    stopStream(streamRef.current);
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+
+    if (!camOn) {
+      setCamLoading(false);
+      return;
     }
+
+    setCamError(false);
+    setCamLoading(true);
+    setCamNotice(null);
+    // A saved device is only trusted for the side it was saved with.
+    const remembered = facing === initialPrefs.facing ? initialPrefs.deviceId : undefined;
+    openCamera(facing, { deviceId: remembered })
+      .then((cam) => {
+        if (cancelled) {
+          stopStream(cam.stream);
+          return;
+        }
+        streamRef.current = cam.stream;
+        if (videoRef.current) videoRef.current.srcObject = cam.stream;
+        setDeviceId(cam.deviceId);
+        setCameraCount(cam.cameraCount);
+        if (!cam.matched) {
+          setCamNotice(
+            facing === "environment"
+              ? "No rear camera found on this device, showing your front camera instead."
+              : "No front camera found on this device, showing your other camera instead.",
+          );
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setCamError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setCamLoading(false);
+      });
+
     return () => {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((t) => t.stop());
-      }
+      cancelled = true;
+      stopStream(streamRef.current);
+      streamRef.current = null;
     };
-  }, [camOn]);
+  }, [camOn, facing, initialPrefs]);
+
+  // Remember the setup so the video room opens the same camera, mirrored the same way.
+  useEffect(() => {
+    saveCameraPrefs({ facing, deviceId, mirrored, micOn, camOn });
+  }, [facing, deviceId, mirrored, micOn, camOn]);
+
+  const switchFacing = (next: CameraFacing) => {
+    if (next === facing) return;
+    setDeviceId(undefined);
+    setFacing(next);
+  };
 
   const handleJoin = () => { setJoining(true); setCountdown(3); };
 
@@ -240,7 +280,41 @@ export default function MeetingLobbyPage() {
               {camOn && !camError && (
                 <div className="absolute top-4 left-4 px-2 py-1 rounded-lg bg-black/40 backdrop-blur-sm flex items-center gap-1.5">
                   <i className="ri-flip-horizontal-line text-gray-300 text-xs" />
-                  <span className="text-gray-300 text-xs">{mirrored ? "Mirrored" : "Normal"}</span>
+                  <span className="text-gray-300 text-xs">
+                    {facing === "environment" ? "Rear camera" : "Front camera"} · {mirrored ? "Mirrored" : "Normal"}
+                  </span>
+                </div>
+              )}
+
+              {/* Quick flip between front and rear camera */}
+              {camOn && !camError && (
+                <button
+                  type="button"
+                  onClick={() => switchFacing(facing === "user" ? "environment" : "user")}
+                  disabled={camLoading}
+                  aria-label={facing === "user" ? "Switch to rear camera" : "Switch to front camera"}
+                  title={facing === "user" ? "Switch to rear camera" : "Switch to front camera"}
+                  className="absolute bottom-4 right-4 w-10 h-10 flex items-center justify-center rounded-full bg-black/50 backdrop-blur-sm text-white hover:bg-black/70 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <i className="ri-camera-switch-line text-lg" />
+                </button>
+              )}
+
+              {/* Opening camera */}
+              {camOn && camLoading && !camError && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-gray-900/80">
+                  <i className="ri-loader-4-line text-gray-300 text-3xl animate-spin" />
+                  <p className="text-gray-300 text-sm">
+                    Starting {facing === "environment" ? "rear" : "front"} camera…
+                  </p>
+                </div>
+              )}
+
+              {/* The requested side is not available */}
+              {camOn && !camError && !camLoading && camNotice && (
+                <div className="absolute top-14 left-4 right-4 px-3 py-2 rounded-lg bg-amber-500/90 text-white text-xs flex items-center gap-2">
+                  <i className="ri-information-line" />
+                  <span>{camNotice}</span>
                 </div>
               )}
             </div>
@@ -292,6 +366,50 @@ export default function MeetingLobbyPage() {
                     Camera Settings
                   </p>
                   <div className="flex flex-col gap-3">
+                    {/* Front / rear camera */}
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-7 h-7 flex items-center justify-center rounded-lg" style={{ backgroundColor: "var(--accent-light)" }}>
+                          <i className="ri-camera-switch-line text-xs" style={{ color: "var(--accent-text)" }} />
+                        </div>
+                        <div className="flex flex-col">
+                          <span className="text-sm" style={{ color: "var(--text-secondary)" }}>Camera</span>
+                          {cameraCount === 1 && (
+                            <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>Only one camera detected</span>
+                          )}
+                        </div>
+                      </div>
+                      <div
+                        role="radiogroup"
+                        aria-label="Camera"
+                        className="flex items-center p-0.5 rounded-lg border"
+                        style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-elevated)" }}
+                      >
+                        {([
+                          { value: "user", label: "Front", icon: "ri-user-line" },
+                          { value: "environment", label: "Rear", icon: "ri-camera-line" },
+                        ] as const).map((opt) => {
+                          const active = facing === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              role="radio"
+                              aria-checked={active}
+                              onClick={() => switchFacing(opt.value)}
+                              disabled={camLoading}
+                              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap disabled:cursor-wait"
+                              style={active
+                                ? { backgroundColor: "#7C3AED", color: "#FFFFFF" }
+                                : { backgroundColor: "transparent", color: "var(--text-secondary)" }}
+                            >
+                              <i className={opt.icon} />
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                     {/* Background blur */}
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2.5">
@@ -308,7 +426,12 @@ export default function MeetingLobbyPage() {
                         <div className="w-7 h-7 flex items-center justify-center rounded-lg" style={{ backgroundColor: "var(--accent-light)" }}>
                           <i className="ri-flip-horizontal-line text-xs" style={{ color: "var(--accent-text)" }} />
                         </div>
-                        <span className="text-sm" style={{ color: "var(--text-secondary)" }}>Mirror Video</span>
+                        <div className="flex flex-col">
+                          <span className="text-sm" style={{ color: "var(--text-secondary)" }}>Mirror Video</span>
+                          <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                            Flips the {facing === "environment" ? "rear" : "front"} camera preview
+                          </span>
+                        </div>
                       </div>
                       <MirrorToggle mirrored={mirrored} onChange={setMirrored} />
                     </div>

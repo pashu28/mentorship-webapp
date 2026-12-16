@@ -1,6 +1,7 @@
 import { useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { roadmapSteps, goalRings } from "@/mocks/session";
+import { mentorPhoto } from "@/mocks/mentorPhotos";
 import GoalRing from "./GoalRing";
 import AiTutorPanel from "./AiTutorPanel";
 import TaskCompleteEffect from "./TaskCompleteEffect";
@@ -294,7 +295,7 @@ export default function DashboardPage() {
               </div>
               <div className="flex items-center gap-3 mb-3">
                 <div className="w-10 h-10 rounded-full overflow-hidden shrink-0">
-                  <img src="https://readdy.ai/api/search-image?query=professional%20headshot%20of%20asian%20woman%20smiling%20warmly%2C%20soft%20studio%20lighting%2C%20clean%20white%20background%2C%20business%20casual%20attire%2C%20confident%20expression%2C%20high%20quality%20portrait%20photography&width=100&height=100&seq=mentor1-sm&orientation=squarish"
+                  <img src={mentorPhoto("Sarah Chen")}
                     alt="Sarah" className="w-full h-full object-cover object-top" />
                 </div>
                 <div>

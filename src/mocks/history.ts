@@ -1,9 +1,10 @@
+import { mentorPhoto } from "./mentorPhotos";
 export const completedSessions = [
   {
     id: "s1",
     mentor: "Sarah Chen",
     mentorRole: "Senior UX Designer · Figma",
-    mentorPhoto: "https://readdy.ai/api/search-image?query=professional%20headshot%20of%20asian%20woman%20smiling%20warmly%2C%20soft%20studio%20lighting%2C%20clean%20white%20background%2C%20business%20casual%20attire%2C%20confident%20expression%2C%20high%20quality%20portrait%20photography&width=400&height=400&seq=mentor1&orientation=squarish",
+    mentorPhoto: mentorPhoto("Sarah Chen"),
     date: "Apr 9, 2026",
     duration: "60 min",
     topic: "Portfolio Review & Case Study Structure",
@@ -16,7 +17,7 @@ export const completedSessions = [
     id: "s2",
     mentor: "Sarah Chen",
     mentorRole: "Senior UX Designer · Figma",
-    mentorPhoto: "https://readdy.ai/api/search-image?query=professional%20headshot%20of%20asian%20woman%20smiling%20warmly%2C%20soft%20studio%20lighting%2C%20clean%20white%20background%2C%20business%20casual%20attire%2C%20confident%20expression%2C%20high%20quality%20portrait%20photography&width=400&height=400&seq=mentor1&orientation=squarish",
+    mentorPhoto: mentorPhoto("Sarah Chen"),
     date: "Mar 26, 2026",
     duration: "45 min",
     topic: "UX Research Methods Deep Dive",
@@ -29,7 +30,7 @@ export const completedSessions = [
     id: "s3",
     mentor: "Sarah Chen",
     mentorRole: "Senior UX Designer · Figma",
-    mentorPhoto: "https://readdy.ai/api/search-image?query=professional%20headshot%20of%20asian%20woman%20smiling%20warmly%2C%20soft%20studio%20lighting%2C%20clean%20white%20background%2C%20business%20casual%20attire%2C%20confident%20expression%2C%20high%20quality%20portrait%20photography&width=400&height=400&seq=mentor1&orientation=squarish",
+    mentorPhoto: mentorPhoto("Sarah Chen"),
     date: "Mar 12, 2026",
     duration: "60 min",
     topic: "Design Systems & Component Libraries",
@@ -42,7 +43,7 @@ export const completedSessions = [
     id: "s4",
     mentor: "Marcus Williams",
     mentorRole: "Staff Engineer · Stripe",
-    mentorPhoto: "https://readdy.ai/api/search-image?query=professional%20headshot%20of%20black%20man%20smiling%20confidently%2C%20soft%20studio%20lighting%2C%20clean%20white%20background%2C%20business%20casual%20attire%2C%20approachable%20expression%2C%20high%20quality%20portrait%20photography&width=400&height=400&seq=mentor2&orientation=squarish",
+    mentorPhoto: mentorPhoto("Marcus Williams"),
     date: "Feb 28, 2026",
     duration: "30 min",
     topic: "Intro Call — Career Transition Goals",
@@ -75,7 +76,7 @@ export const menteeFeedbackHistory = [
   {
     id: "f1",
     mentor: "Sarah Chen",
-    mentorPhoto: "https://readdy.ai/api/search-image?query=professional%20headshot%20of%20asian%20woman%20smiling%20warmly%2C%20soft%20studio%20lighting%2C%20clean%20white%20background%2C%20business%20casual%20attire%2C%20confident%20expression%2C%20high%20quality%20portrait%20photography&width=400&height=400&seq=mentor1&orientation=squarish",
+    mentorPhoto: mentorPhoto("Sarah Chen"),
     date: "Apr 9, 2026",
     sessionTopic: "Portfolio Review & Case Study Structure",
     overallRating: 5,
@@ -92,7 +93,7 @@ export const menteeFeedbackHistory = [
   {
     id: "f2",
     mentor: "Sarah Chen",
-    mentorPhoto: "https://readdy.ai/api/search-image?query=professional%20headshot%20of%20asian%20woman%20smiling%20warmly%2C%20soft%20studio%20lighting%2C%20clean%20white%20background%2C%20business%20casual%20attire%2C%20confident%20expression%2C%20high%20quality%20portrait%20photography&width=400&height=400&seq=mentor1&orientation=squarish",
+    mentorPhoto: mentorPhoto("Sarah Chen"),
     date: "Mar 26, 2026",
     sessionTopic: "UX Research Methods Deep Dive",
     overallRating: 5,
@@ -109,7 +110,7 @@ export const menteeFeedbackHistory = [
   {
     id: "f3",
     mentor: "Sarah Chen",
-    mentorPhoto: "https://readdy.ai/api/search-image?query=professional%20headshot%20of%20asian%20woman%20smiling%20warmly%2C%20soft%20studio%20lighting%2C%20clean%20white%20background%2C%20business%20casual%20attire%2C%20confident%20expression%2C%20high%20quality%20portrait%20photography&width=400&height=400&seq=mentor1&orientation=squarish",
+    mentorPhoto: mentorPhoto("Sarah Chen"),
     date: "Mar 12, 2026",
     sessionTopic: "Design Systems & Component Libraries",
     overallRating: 4,
@@ -126,7 +127,7 @@ export const menteeFeedbackHistory = [
   {
     id: "f4",
     mentor: "Marcus Williams",
-    mentorPhoto: "https://readdy.ai/api/search-image?query=professional%20headshot%20of%20black%20man%20smiling%20confidently%2C%20soft%20studio%20lighting%2C%20clean%20white%20background%2C%20business%20casual%20attire%2C%20approachable%20expression%2C%20high%20quality%20portrait%20photography&width=400&height=400&seq=mentor2&orientation=squarish",
+    mentorPhoto: mentorPhoto("Marcus Williams"),
     date: "Feb 28, 2026",
     sessionTopic: "Intro Call — Career Transition Goals",
     overallRating: 5,

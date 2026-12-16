@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { resourceVault, roadmapSteps } from "@/mocks/session";
+import { mentorPhoto, DEFAULT_MENTOR_PHOTO } from "@/mocks/mentorPhotos";
 import SessionFeedbackModal, { FeedbackData } from "./SessionFeedbackModal";
 
 interface BookedMentor {
@@ -24,7 +25,7 @@ function getBookedMentor(): BookedMentor {
       if (resolvedName) {
         return {
           mentorName: resolvedName,
-          mentorPhoto: resolvedPhoto || "https://readdy.ai/api/search-image?query=professional%20headshot%20of%20a%20smiling%20mentor%2C%20soft%20studio%20lighting%2C%20clean%20white%20background%2C%20business%20casual%20attire%2C%20high%20quality%20portrait%20photography&width=400&height=400&seq=mentor-default&orientation=squarish",
+          mentorPhoto: mentorPhoto(resolvedName, resolvedPhoto),
           sessionDate: resolvedDate,
         };
       }
@@ -32,7 +33,7 @@ function getBookedMentor(): BookedMentor {
   } catch (_) { /* ignore */ }
   return {
     mentorName: "Your Mentor",
-    mentorPhoto: "https://readdy.ai/api/search-image?query=professional%20headshot%20of%20a%20smiling%20mentor%2C%20soft%20studio%20lighting%2C%20clean%20white%20background%2C%20business%20casual%20attire%2C%20high%20quality%20portrait%20photography&width=400&height=400&seq=mentor-default&orientation=squarish",
+    mentorPhoto: DEFAULT_MENTOR_PHOTO,
     sessionDate: "Apr 7, 2026",
   };
 }
