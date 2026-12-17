@@ -15,16 +15,26 @@ import ResourcesPage from "@/pages/resources/page";
 import ProfilePage from "@/pages/profile/page";
 import AchievementsPage from "@/pages/achievements/page";
 import NotFound from "@/pages/NotFound";
+import { FloatingVersionLayout } from "@/components/feature/AppVersion";
 
 const routes: RouteObject[] = [
-  { path: "/", element: <AuthPage /> },
-  { path: "/intake", element: <IntakePage /> },
-  { path: "/profile-summary", element: <ProfileSummaryPage /> },
-  { path: "/smart-match", element: <SmartMatchPage /> },
-  { path: "/session-dashboard", element: <SessionDashboardPage /> },
-  { path: "/meeting-lobby", element: <MeetingLobbyPage /> },
-  { path: "/video-room", element: <VideoRoomPage /> },
+  // Pages without the sidebar
+  {
+    element: <FloatingVersionLayout />,
+    children: [
+      { path: "/", element: <AuthPage /> },
+      { path: "/intake", element: <IntakePage /> },
+      { path: "/profile-summary", element: <ProfileSummaryPage /> },
+      { path: "/smart-match", element: <SmartMatchPage /> },
+      { path: "/meeting-lobby", element: <MeetingLobbyPage /> },
+      { path: "/video-room", element: <VideoRoomPage /> },
+      { path: "*", element: <NotFound /> },
+    ],
+  },
+  // No version number here, on purpose
   { path: "/session-summary", element: <SessionSummaryPage /> },
+  // Pages with the sidebar (AppLayout)
+  { path: "/session-dashboard", element: <SessionDashboardPage /> },
   { path: "/dashboard", element: <DashboardPage /> },
   { path: "/task-dashboard", element: <TaskDashboardPage /> },
   { path: "/tutor", element: <TutorPage /> },
@@ -32,7 +42,6 @@ const routes: RouteObject[] = [
   { path: "/resources", element: <ResourcesPage /> },
   { path: "/profile", element: <ProfilePage /> },
   { path: "/achievements", element: <AchievementsPage /> },
-  { path: "*", element: <NotFound /> },
 ];
 
 export default routes;
