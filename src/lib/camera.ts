@@ -2,8 +2,8 @@
  * Camera helpers shared by the meeting lobby and the video room.
  *
  * The mentee picks a front ("user") or rear ("environment") camera in the
- * lobby, and can mirror either one. The choice is saved so the video room
- * opens the same camera with the same mirroring.
+ * lobby, and can mirror it or blur the background. The choices are saved so
+ * the video room opens the same camera with the same look.
  */
 
 type VideoConstraints = Exclude<
@@ -18,6 +18,10 @@ export interface CameraPrefs {
   /** Device actually opened last time, so the video room reuses it. */
   deviceId?: string;
   mirrored: boolean;
+  /** Blur everything behind the person. */
+  blurred: boolean;
+  /** Ask the camera for 720p instead of 360p. */
+  hd: boolean;
   micOn: boolean;
   camOn: boolean;
 }
@@ -27,6 +31,8 @@ const STORAGE_KEY = "mentorAI_cameraPrefs";
 export const DEFAULT_CAMERA_PREFS: CameraPrefs = {
   facing: "user",
   mirrored: true,
+  blurred: false,
+  hd: true,
   micOn: true,
   camOn: true,
 };
@@ -76,6 +82,9 @@ export interface OpenedCamera {
   /** False when the requested side could not be found and another camera was used. */
   matched: boolean;
   cameraCount: number;
+  /** Size the camera really delivers, which can differ from what was asked. */
+  width?: number;
+  height?: number;
 }
 
 /**
@@ -106,6 +115,8 @@ export async function openCamera(
       label: track?.label ?? "",
       matched,
       cameraCount: cameras.length,
+      width: track?.getSettings?.().width,
+      height: track?.getSettings?.().height,
     };
   };
 

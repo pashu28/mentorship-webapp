@@ -2,6 +2,14 @@
 
 Newest first. Entries are added by `npm run version:small` and `npm run version:feature`.
 
+## v1.3 (2026-12-16)
+
+- Small change: Meeting lobby: HD Quality now changes the camera resolution, and Test Audio checks the speaker and microphone.
+
+## v1.2 (2026-12-16)
+
+- Small change: Meeting lobby: Background Blur now really blurs the background, there and in the video room. Removed the Rear Camera row.
+
 ## v1.1 (2026-12-16)
 
 - Small change: Meeting lobby: the Front/Rear camera buttons are now one Rear Camera on/off switch.
