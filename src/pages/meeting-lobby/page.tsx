@@ -4,12 +4,26 @@ import { mentorPhoto, DEFAULT_MENTOR_PHOTO } from "@/mocks/mentorPhotos";
 import { loadCameraPrefs, saveCameraPrefs, openCamera, stopStream, type CameraFacing } from "@/lib/camera";
 
 /* ── Small toggle switch component ── */
-function ToggleSwitch({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+function ToggleSwitch({
+  value,
+  onChange,
+  label,
+  disabled = false,
+}: {
+  value: boolean;
+  onChange: (v: boolean) => void;
+  label?: string;
+  disabled?: boolean;
+}) {
   return (
     <button
       type="button"
+      role="switch"
+      aria-checked={value}
+      aria-label={label}
+      disabled={disabled}
       onClick={() => onChange(!value)}
-      className="relative inline-flex items-center flex-shrink-0 cursor-pointer rounded-full transition-colors duration-200"
+      className="relative inline-flex items-center flex-shrink-0 cursor-pointer disabled:cursor-wait rounded-full transition-colors duration-200"
       style={{
         width: "44px",
         height: "24px",
@@ -32,12 +46,12 @@ function ToggleSwitch({ value, onChange }: { value: boolean; onChange: (v: boole
 
 function BackgroundBlurToggle() {
   const [on, setOn] = useState(false);
-  return <ToggleSwitch value={on} onChange={setOn} />;
+  return <ToggleSwitch value={on} onChange={setOn} label="Background Blur" />;
 }
 
 function HdToggle() {
   const [on, setOn] = useState(true);
-  return <ToggleSwitch value={on} onChange={setOn} />;
+  return <ToggleSwitch value={on} onChange={setOn} label="HD Quality" />;
 }
 
 function MirrorToggle({
@@ -47,7 +61,7 @@ function MirrorToggle({
   mirrored: boolean;
   onChange: (v: boolean) => void;
 }) {
-  return <ToggleSwitch value={mirrored} onChange={onChange} />;
+  return <ToggleSwitch value={mirrored} onChange={onChange} label="Mirror Video" />;
 }
 
 interface LobbyState {
@@ -366,49 +380,25 @@ export default function MeetingLobbyPage() {
                     Camera Settings
                   </p>
                   <div className="flex flex-col gap-3">
-                    {/* Front / rear camera */}
+                    {/* Rear camera: off uses the front camera */}
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-2.5">
                         <div className="w-7 h-7 flex items-center justify-center rounded-lg" style={{ backgroundColor: "var(--accent-light)" }}>
                           <i className="ri-camera-switch-line text-xs" style={{ color: "var(--accent-text)" }} />
                         </div>
                         <div className="flex flex-col">
-                          <span className="text-sm" style={{ color: "var(--text-secondary)" }}>Camera</span>
+                          <span className="text-sm" style={{ color: "var(--text-secondary)" }}>Rear Camera</span>
                           {cameraCount === 1 && (
                             <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>Only one camera detected</span>
                           )}
                         </div>
                       </div>
-                      <div
-                        role="radiogroup"
-                        aria-label="Camera"
-                        className="flex items-center p-0.5 rounded-lg border"
-                        style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-elevated)" }}
-                      >
-                        {([
-                          { value: "user", label: "Front", icon: "ri-user-line" },
-                          { value: "environment", label: "Rear", icon: "ri-camera-line" },
-                        ] as const).map((opt) => {
-                          const active = facing === opt.value;
-                          return (
-                            <button
-                              key={opt.value}
-                              type="button"
-                              role="radio"
-                              aria-checked={active}
-                              onClick={() => switchFacing(opt.value)}
-                              disabled={camLoading}
-                              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap disabled:cursor-wait"
-                              style={active
-                                ? { backgroundColor: "#7C3AED", color: "#FFFFFF" }
-                                : { backgroundColor: "transparent", color: "var(--text-secondary)" }}
-                            >
-                              <i className={opt.icon} />
-                              {opt.label}
-                            </button>
-                          );
-                        })}
-                      </div>
+                      <ToggleSwitch
+                        value={facing === "environment"}
+                        onChange={(on) => switchFacing(on ? "environment" : "user")}
+                        label="Rear Camera"
+                        disabled={camLoading}
+                      />
                     </div>
                     {/* Background blur */}
                     <div className="flex items-center justify-between">
