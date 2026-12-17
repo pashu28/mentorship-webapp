@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
+import { AppVersion } from "./AppVersion";
 
 const NAV_ITEMS = [
   { label: "My Sessions",       icon: "ri-calendar-schedule-line", activeIcon: "ri-calendar-schedule-fill", path: "/session-dashboard" },
@@ -483,6 +484,8 @@ export default function AppLayout({ children }: AppLayoutProps) {
             </div>
             {!collapsed && <span>Collapse</span>}
           </button>
+
+          <AppVersion className={`text-[var(--text-secondary)] ${collapsed ? "" : "px-3"}`} />
         </div>
       </aside>
 

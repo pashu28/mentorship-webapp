@@ -1,14 +1,16 @@
 {
   "name": "react",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint src --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
-    "type-check": "tsc --noEmit --project tsconfig.app.json"
+    "type-check": "tsc --noEmit --project tsconfig.app.json",
+    "version:small": "node scripts/bump-version.mjs small",
+    "version:feature": "node scripts/bump-version.mjs feature"
   },
   "dependencies": {
     "i18next": "^25.3.2",
