@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { mentorPhoto, DEFAULT_MENTOR_PHOTO } from "@/mocks/mentorPhotos";
+import { useBackgroundBlur } from "@/lib/backgroundBlur";
+import { useAudioTest } from "@/hooks/useAudioTest";
+import AudioTestPanel from "./AudioTestPanel";
 import { loadCameraPrefs, saveCameraPrefs, openCamera, stopStream, type CameraFacing } from "@/lib/camera";
 
 /* ── Small toggle switch component ── */
@@ -8,12 +11,10 @@ function ToggleSwitch({
   value,
   onChange,
   label,
-  disabled = false,
 }: {
   value: boolean;
   onChange: (v: boolean) => void;
   label?: string;
-  disabled?: boolean;
 }) {
   return (
     <button
@@ -21,9 +22,8 @@ function ToggleSwitch({
       role="switch"
       aria-checked={value}
       aria-label={label}
-      disabled={disabled}
       onClick={() => onChange(!value)}
-      className="relative inline-flex items-center flex-shrink-0 cursor-pointer disabled:cursor-wait rounded-full transition-colors duration-200"
+      className="relative inline-flex items-center flex-shrink-0 cursor-pointer rounded-full transition-colors duration-200"
       style={{
         width: "44px",
         height: "24px",
@@ -42,16 +42,6 @@ function ToggleSwitch({
       />
     </button>
   );
-}
-
-function BackgroundBlurToggle() {
-  const [on, setOn] = useState(false);
-  return <ToggleSwitch value={on} onChange={setOn} label="Background Blur" />;
-}
-
-function HdToggle() {
-  const [on, setOn] = useState(true);
-  return <ToggleSwitch value={on} onChange={setOn} label="HD Quality" />;
 }
 
 function MirrorToggle({
@@ -117,17 +107,21 @@ export default function MeetingLobbyPage() {
   const [camOn, setCamOn] = useState(initialPrefs.camOn);
   const [facing, setFacing] = useState<CameraFacing>(initialPrefs.facing);
   const [mirrored, setMirrored] = useState(initialPrefs.mirrored);
+  const [blurred, setBlurred] = useState(initialPrefs.blurred);
+  const [hd, setHd] = useState(initialPrefs.hd);
+  const [resolution, setResolution] = useState<string | null>(null);
+  const audioTest = useAudioTest(micOn);
   const [deviceId, setDeviceId] = useState<string | undefined>(initialPrefs.deviceId);
   const [camError, setCamError] = useState(false);
   const [camLoading, setCamLoading] = useState(false);
   const [camNotice, setCamNotice] = useState<string | null>(null);
-  const [cameraCount, setCameraCount] = useState(0);
   const [joining, setJoining] = useState(false);
   const [countdown, setCountdown] = useState<number | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const blurCanvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
-  // Open (or re-open) the camera whenever it is switched on or the side changes.
+  // Open (or re-open) the camera whenever it is switched on, or the side or quality changes.
   useEffect(() => {
     let cancelled = false;
     stopStream(streamRef.current);
@@ -142,9 +136,10 @@ export default function MeetingLobbyPage() {
     setCamError(false);
     setCamLoading(true);
     setCamNotice(null);
+    setResolution(null);
     // A saved device is only trusted for the side it was saved with.
     const remembered = facing === initialPrefs.facing ? initialPrefs.deviceId : undefined;
-    openCamera(facing, { deviceId: remembered })
+    openCamera(facing, { deviceId: remembered, hd })
       .then((cam) => {
         if (cancelled) {
           stopStream(cam.stream);
@@ -153,7 +148,7 @@ export default function MeetingLobbyPage() {
         streamRef.current = cam.stream;
         if (videoRef.current) videoRef.current.srcObject = cam.stream;
         setDeviceId(cam.deviceId);
-        setCameraCount(cam.cameraCount);
+        setResolution(cam.width && cam.height ? `${cam.width} × ${cam.height}` : null);
         if (!cam.matched) {
           setCamNotice(
             facing === "environment"
@@ -174,12 +169,14 @@ export default function MeetingLobbyPage() {
       stopStream(streamRef.current);
       streamRef.current = null;
     };
-  }, [camOn, facing, initialPrefs]);
+  }, [camOn, facing, hd, initialPrefs]);
 
-  // Remember the setup so the video room opens the same camera, mirrored the same way.
+  const blurStatus = useBackgroundBlur(videoRef, blurCanvasRef, blurred && camOn && !camError && !camLoading);
+
+  // Remember the setup so the video room opens the same camera with the same look.
   useEffect(() => {
-    saveCameraPrefs({ facing, deviceId, mirrored, micOn, camOn });
-  }, [facing, deviceId, mirrored, micOn, camOn]);
+    saveCameraPrefs({ facing, deviceId, mirrored, blurred, hd, micOn, camOn });
+  }, [facing, deviceId, mirrored, blurred, hd, micOn, camOn]);
 
   const switchFacing = (next: CameraFacing) => {
     if (next === facing) return;
@@ -252,6 +249,18 @@ export default function MeetingLobbyPage() {
                 style={{
                   transform: mirrored ? "scaleX(-1)" : "scaleX(1)",
                   display: camOn && !camError ? "block" : "none",
+                  // Blur everything until the person is found, so the background never shows
+                  filter: blurred && blurStatus !== "error" ? "blur(16px)" : undefined,
+                }}
+              />
+              {/* Same picture with only the background blurred */}
+              <canvas
+                ref={blurCanvasRef}
+                aria-hidden="true"
+                className="absolute inset-0 w-full h-full object-cover transition-transform duration-200"
+                style={{
+                  transform: mirrored ? "scaleX(-1)" : "scaleX(1)",
+                  display: blurStatus === "on" ? "block" : "none",
                 }}
               />
 
@@ -362,13 +371,27 @@ export default function MeetingLobbyPage() {
                 </button>
                 <button
                   type="button"
+                  onClick={audioTest.testing ? audioTest.stop : audioTest.start}
+                  aria-expanded={audioTest.testing}
                   className="flex-1 flex items-center justify-center gap-2.5 py-3 rounded-xl font-medium text-sm transition-all cursor-pointer whitespace-nowrap border"
-                  style={{ backgroundColor: "var(--bg-elevated)", color: "var(--text-secondary)", borderColor: "var(--border)" }}
+                  style={audioTest.testing
+                    ? { backgroundColor: "var(--accent-light)", color: "var(--accent-text)", borderColor: "var(--accent)" }
+                    : { backgroundColor: "var(--bg-elevated)", color: "var(--text-secondary)", borderColor: "var(--border)" }
+                  }
                 >
-                  <i className="ri-volume-up-line" />
-                  Test Audio
+                  <i className={audioTest.testing ? "ri-stop-circle-line" : "ri-volume-up-line"} />
+                  {audioTest.testing ? "Stop Test" : "Test Audio"}
                 </button>
               </div>
+
+              {audioTest.testing && (
+                <AudioTestPanel
+                  playing={audioTest.playing}
+                  micStatus={audioTest.micStatus}
+                  level={audioTest.level}
+                  onPlay={audioTest.playSound}
+                />
+              )}
 
               {/* Camera settings — only visible when camera is on */}
               {camOn && (
@@ -380,35 +403,26 @@ export default function MeetingLobbyPage() {
                     Camera Settings
                   </p>
                   <div className="flex flex-col gap-3">
-                    {/* Rear camera: off uses the front camera */}
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-7 h-7 flex items-center justify-center rounded-lg" style={{ backgroundColor: "var(--accent-light)" }}>
-                          <i className="ri-camera-switch-line text-xs" style={{ color: "var(--accent-text)" }} />
-                        </div>
-                        <div className="flex flex-col">
-                          <span className="text-sm" style={{ color: "var(--text-secondary)" }}>Rear Camera</span>
-                          {cameraCount === 1 && (
-                            <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>Only one camera detected</span>
-                          )}
-                        </div>
-                      </div>
-                      <ToggleSwitch
-                        value={facing === "environment"}
-                        onChange={(on) => switchFacing(on ? "environment" : "user")}
-                        label="Rear Camera"
-                        disabled={camLoading}
-                      />
-                    </div>
                     {/* Background blur */}
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2.5">
                         <div className="w-7 h-7 flex items-center justify-center rounded-lg" style={{ backgroundColor: "var(--accent-light)" }}>
                           <i className="ri-blur-off-line text-xs" style={{ color: "var(--accent-text)" }} />
                         </div>
-                        <span className="text-sm" style={{ color: "var(--text-secondary)" }}>Background Blur</span>
+                        <div className="flex flex-col">
+                          <span className="text-sm" style={{ color: "var(--text-secondary)" }}>Background Blur</span>
+                          {(blurStatus === "loading" || blurStatus === "error") && (
+                            <span
+                              role="status"
+                              className="text-[11px]"
+                              style={{ color: blurStatus === "error" ? "var(--danger)" : "var(--text-muted)" }}
+                            >
+                              {blurStatus === "error" ? "Blur couldn't start. Your background is visible." : "Starting blur…"}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <BackgroundBlurToggle />
+                      <ToggleSwitch value={blurred} onChange={setBlurred} label="Background Blur" />
                     </div>
                     {/* Mirror video */}
                     <div className="flex items-center justify-between">
@@ -431,9 +445,14 @@ export default function MeetingLobbyPage() {
                         <div className="w-7 h-7 flex items-center justify-center rounded-lg" style={{ backgroundColor: "var(--accent-light)" }}>
                           <i className="ri-hd-line text-xs" style={{ color: "var(--accent-text)" }} />
                         </div>
-                        <span className="text-sm" style={{ color: "var(--text-secondary)" }}>HD Quality</span>
+                        <div className="flex flex-col">
+                          <span className="text-sm" style={{ color: "var(--text-secondary)" }}>HD Quality</span>
+                          {resolution && (
+                            <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>Camera is sending {resolution}</span>
+                          )}
+                        </div>
                       </div>
-                      <HdToggle />
+                      <ToggleSwitch value={hd} onChange={setHd} label="HD Quality" />
                     </div>
                   </div>
                 </div>

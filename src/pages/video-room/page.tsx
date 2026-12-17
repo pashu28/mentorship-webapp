@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { transcript, resourceVault } from "@/mocks/session";
 import { loadCameraPrefs, openCamera, stopStream } from "@/lib/camera";
+import { useBackgroundBlur } from "@/lib/backgroundBlur";
 import { mentorPhoto as resolveMentorPhoto, mentorVideoPhoto as resolveMentorVideoPhoto } from "@/mocks/mentorPhotos";
 
 interface MentorState {
@@ -64,6 +65,7 @@ export default function VideoRoomPage() {
 
   // Self camera
   const selfVideoRef = useRef<HTMLVideoElement>(null);
+  const selfBlurCanvasRef = useRef<HTMLCanvasElement>(null);
   const selfStreamRef = useRef<MediaStream | null>(null);
 
   // User identity for the PiP fallback
@@ -79,6 +81,7 @@ export default function VideoRoomPage() {
   const [isMuted, setIsMuted] = useState(!cameraPrefs.micOn);
   const [isVideoOff, setIsVideoOff] = useState(!cameraPrefs.camOn);
   const isVideoOffRef = useRef(!cameraPrefs.camOn);
+  const blurStatus = useBackgroundBlur(selfVideoRef, selfBlurCanvasRef, cameraPrefs.blurred && !isVideoOff);
   const [activeTab, setActiveTab] = useState<SideTab>("scribe");
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>(INITIAL_CHAT);
   const [chatInput, setChatInput] = useState("");
@@ -174,7 +177,7 @@ export default function VideoRoomPage() {
   useEffect(() => {
     let cancelled = false;
     // Same camera (front or rear) the mentee picked in the lobby
-    openCamera(cameraPrefs.facing, { deviceId: cameraPrefs.deviceId })
+    openCamera(cameraPrefs.facing, { deviceId: cameraPrefs.deviceId, hd: cameraPrefs.hd })
       .then(({ stream }) => {
         if (cancelled) {
           stopStream(stream);
@@ -199,7 +202,7 @@ export default function VideoRoomPage() {
         selfStreamRef.current = null;
       }
     };
-  }, [cameraPrefs.facing, cameraPrefs.deviceId]); // prefs are fixed for the visit, so this runs once
+  }, [cameraPrefs.facing, cameraPrefs.deviceId, cameraPrefs.hd]); // prefs are fixed for the visit, so this runs once
 
   // When user toggles video off, pause the stream visually but keep it alive for quick re-enable
   // (stream stays active so toggling back on is instant — no re-permission needed)
@@ -370,7 +373,20 @@ export default function VideoRoomPage() {
               muted
               playsInline
               className={`w-full h-full object-cover ${isVideoOff ? "hidden" : "block"}`}
-              style={{ transform: cameraPrefs.mirrored ? "scaleX(-1)" : "scaleX(1)" }}
+              style={{
+                transform: cameraPrefs.mirrored ? "scaleX(-1)" : "scaleX(1)",
+                // If the background blur can't run, the whole picture stays blurred
+                filter: cameraPrefs.blurred ? "blur(6px)" : undefined,
+              }}
+            />
+            <canvas
+              ref={selfBlurCanvasRef}
+              aria-hidden="true"
+              className="absolute inset-0 w-full h-full object-cover"
+              style={{
+                transform: cameraPrefs.mirrored ? "scaleX(-1)" : "scaleX(1)",
+                display: blurStatus === "on" && !isVideoOff ? "block" : "none",
+              }}
             />
             {/* Camera off — show initials */}
             {isVideoOff && (
