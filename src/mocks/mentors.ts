@@ -171,27 +171,3 @@ export const mentors = aiMatchedMentors.map((m) => ({
 export const domainOptions = ["All Domains", "Design", "Engineering", "Product", "Data & AI", "Marketing", "Entrepreneurship"];
 export const roleOptions = ["All Roles", "Designer", "Engineer", "Product Manager", "Data Scientist", "Manager", "Founder"];
 export const expertiseOptions = ["All Expertise", "UX Research", "React", "System Design", "Product Strategy", "Machine Learning", "Leadership", "Growth Strategy"];
-
-export const timeSlotsPerDate: Record<number, string[]> = {
-  9:  ["7:00 PM"],
-  12: ["12:00 PM", "12:30 PM"],
-  14: ["6:30 PM"],
-  15: ["7:00 PM", "7:30 PM"],
-  17: ["12:00 PM"],
-  18: ["6:00 PM", "6:30 PM"],
-  21: ["7:00 PM"],
-  22: ["12:30 PM", "7:00 PM"],
-};
-
-export const timeSlots = ["12:00 PM", "12:30 PM", "6:00 PM", "6:30 PM", "7:00 PM", "7:30 PM"];
-
-export const calendarDays = [
-  { date: 7, available: false }, { date: 8, available: false },
-  { date: 9, available: true },  { date: 10, available: false },
-  { date: 11, available: false }, { date: 12, available: true },
-  { date: 13, available: false }, { date: 14, available: true },
-  { date: 15, available: true },  { date: 16, available: false },
-  { date: 17, available: true },  { date: 18, available: true },
-  { date: 19, available: false }, { date: 20, available: false },
-  { date: 21, available: true },  { date: 22, available: true },
-];

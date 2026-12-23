@@ -7,6 +7,7 @@ import AiTutorPanel from "./AiTutorPanel";
 import TaskCompleteEffect from "./TaskCompleteEffect";
 import MilestoneBadge from "./MilestoneBadge";
 import AppLayout from "@/components/feature/AppLayout";
+import { formatLongDate, relativeLabel, sessionStatus, useBooking, useNow } from "@/lib/booking";
 
 const BADGE_LEVELS = [
   { threshold: 1,   name: "First Step",    icon: "ri-footprint-fill",   accentVar: "var(--accent)",  bgVar: "var(--accent-light)",  borderVar: "var(--accent-light)" },
@@ -62,6 +63,10 @@ export default function DashboardPage() {
   const [showBadge, setShowBadge] = useState(false);
   const [badgeStreak, setBadgeStreak] = useState(0);
   const navigate = useNavigate();
+  const booking = useBooking();
+  const now = useNow();
+  const bookedStart = booking ? new Date(booking.startsAt) : null;
+  const nextBooking = booking && bookedStart && sessionStatus(bookedStart, booking.durationMin, now) !== "past" ? booking : null;
 
   const storedName = localStorage.getItem("mentorAI_userName") || "Alex Johnson";
 
@@ -293,20 +298,37 @@ export default function DashboardPage() {
                 <i className="ri-calendar-event-line text-lg" style={{ color: "var(--accent)" }} />
                 <h2 className="font-bold text-sm" style={{ color: "var(--text-primary)" }}>Next Session</h2>
               </div>
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-10 h-10 rounded-full overflow-hidden shrink-0">
-                  <img src={mentorPhoto("Sarah Chen")}
-                    alt="Sarah" className="w-full h-full object-cover object-top" />
+              {nextBooking && bookedStart ? (
+                <>
+                  <div className="flex items-center gap-3 mb-3">
+                    <div className="w-10 h-10 rounded-full overflow-hidden shrink-0">
+                      <img src={mentorPhoto(nextBooking.name, nextBooking.photo)}
+                        alt={nextBooking.name} className="w-full h-full object-cover object-top" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>{nextBooking.name}</p>
+                      <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                        {nextBooking.role}{nextBooking.company ? ` · ${nextBooking.company}` : ""}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="rounded-xl p-3 mb-4" style={{ backgroundColor: "var(--accent-light)" }}>
+                    <p className="text-xs font-semibold mb-0.5" style={{ color: "var(--accent-text)" }}>
+                      {relativeLabel(bookedStart, nextBooking.durationMin, now)}
+                    </p>
+                    <p className="text-base font-bold" style={{ color: "var(--text-primary)" }}>{formatLongDate(bookedStart)}</p>
+                    <p className="text-sm" style={{ color: "var(--text-muted)" }}>{nextBooking.time} · {nextBooking.durationMin} min</p>
+                  </div>
+                </>
+              ) : (
+                <div className="rounded-xl p-3 mb-4 flex items-center justify-between gap-3" style={{ backgroundColor: "var(--accent-light)" }}>
+                  <p className="text-sm" style={{ color: "var(--text-secondary)" }}>No session booked yet.</p>
+                  <button type="button" onClick={() => navigate("/find-mentor")}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer whitespace-nowrap" style={{ backgroundColor: "var(--accent)" }}>
+                    Book a session
+                  </button>
                 </div>
-                <div>
-                  <p className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>Sarah Chen</p>
-                  <p className="text-xs" style={{ color: "var(--text-muted)" }}>Senior UX Designer · Figma</p>
-                </div>
-              </div>
-              <div className="rounded-xl p-3 mb-4" style={{ backgroundColor: "var(--accent-light)" }}>
-                <p className="text-xl font-bold" style={{ color: "var(--text-primary)" }}>Apr 14</p>
-                <p className="text-sm" style={{ color: "var(--text-muted)" }}>10:00 AM · 60 min</p>
-              </div>
+              )}
 
               <div className="rounded-xl border p-3 mb-4" style={{ backgroundColor: "var(--accent-light)", borderColor: "var(--accent-light)" }}>
                 <div className="flex items-center gap-1.5 mb-2.5">

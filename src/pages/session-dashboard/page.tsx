@@ -1,4 +1,15 @@
 import { useState, useMemo } from "react";
+import {
+  SESSION_MINUTES,
+  atTime,
+  formatLongDate,
+  formatShortDate,
+  formatTime,
+  relativeLabel,
+  sessionStatus,
+  useBooking,
+  useNow,
+} from "@/lib/booking";
 import { useNavigate } from "react-router-dom";
 import AppLayout from "@/components/feature/AppLayout";
 import { scheduledSessions } from "@/mocks/sessions";
@@ -34,48 +45,94 @@ const STATUS_CONFIG = {
 
 type FilterType = "all" | "upcoming" | "today" | "past";
 
+type ListSession = Omit<(typeof scheduledSessions)[0], "status"> & {
+  status: "upcoming" | "today" | "past";
+  live: boolean;
+  start: Date;
+  durationMin: number;
+};
+
+/** Booking only picks a time, so the booked session gets a general first-session plan */
+const BOOKED_SESSION_DETAILS = {
+  topic: "1:1 Mentorship Session",
+  agenda: [
+    "Intro & goal alignment (5 min)",
+    "Review your portfolio & current projects (20 min)",
+    "Identify skill gaps (15 min)",
+    "Build a 30-day action plan together (15 min)",
+    "Q&A and next steps (5 min)",
+  ],
+  prepNotes: [
+    "Share your portfolio or resume link before the session",
+    "Prepare 2-3 questions for your mentor",
+  ],
+};
+
 export default function SessionDashboardPage() {
   const navigate = useNavigate();
   const { isDark } = useTheme();
   const [filter, setFilter] = useState<FilterType>("all");
   const [expandedId, setExpandedId] = useState<number | null>(null);
 
-  const bookedMentor = useMemo(() => {
-    try {
-      const raw = localStorage.getItem("mentorAI_bookedMentor");
-      return raw
-        ? (JSON.parse(raw) as {
-            name: string;
-            role: string;
-            company: string;
-            photo: string;
-            date: string;
-            time: string;
-          })
-        : null;
-    } catch {
-      return null;
+  const booking = useBooking();
+  const now = useNow();
+
+  // Every session's status comes from its real date and time
+  const sessions = useMemo<ListSession[]>(() => {
+    const toEntry = (session: Omit<(typeof scheduledSessions)[0], "status">, start: Date, durationMin: number): ListSession => {
+      const status = sessionStatus(start, durationMin, now);
+      return {
+        ...session,
+        status: status === "live" ? "today" : status,
+        live: status === "live",
+        start,
+        durationMin,
+        month: start.toLocaleDateString("en-US", { month: "short" }).toUpperCase(),
+        day: String(start.getDate()),
+        dateLabel: formatLongDate(start),
+        time: formatTime(start),
+      };
+    };
+    const list = scheduledSessions.map((s) => {
+      const minutes = parseInt(s.duration, 10) || SESSION_MINUTES;
+      return toEntry(s, atTime(new Date(s.dateLabel), s.time), minutes);
+    });
+    if (booking) {
+      const start = new Date(booking.startsAt);
+      list.push(
+        toEntry(
+          {
+            ...BOOKED_SESSION_DETAILS,
+            id: 0,
+            month: "",
+            day: "",
+            dateLabel: booking.date,
+            time: booking.time,
+            duration: `${booking.durationMin} min`,
+            mentorName: booking.name,
+            mentorRole: booking.role,
+            mentorCompany: booking.company,
+            mentorPhoto: mentorPhoto(booking.name, booking.photo),
+          },
+          start,
+          booking.durationMin,
+        ),
+      );
     }
-  }, []);
+    // Coming up first (soonest first), then past sessions (latest first)
+    return list.sort((a, b) => {
+      if ((a.status === "past") !== (b.status === "past")) return a.status === "past" ? 1 : -1;
+      return a.status === "past" ? b.start.getTime() - a.start.getTime() : a.start.getTime() - b.start.getTime();
+    });
+  }, [booking, now]);
 
-  const filtered = scheduledSessions.filter((s) =>
-    filter === "all" ? true : s.status === filter
-  );
+  const filtered = sessions.filter((s) => (filter === "all" ? true : s.status === filter));
 
-  const rawTodaySession = scheduledSessions.find((s) => s.status === "today");
-  const todaySession =
-    rawTodaySession && bookedMentor
-      ? {
-          ...rawTodaySession,
-          mentorName: bookedMentor.name,
-          mentorRole: bookedMentor.role,
-          mentorCompany: bookedMentor.company,
-          mentorPhoto: mentorPhoto(bookedMentor.name, bookedMentor.photo),
-          time: bookedMentor.time || rawTodaySession.time,
-        }
-      : rawTodaySession;
+  // The session the mentee booked, until it has ended
+  const nextSession = sessions.find((s) => s.id === 0 && s.status !== "past") ?? null;
+  const nextLabel = nextSession ? relativeLabel(nextSession.start, nextSession.durationMin, now) : "";
 
-  const handleJoin = (session: (typeof scheduledSessions)[0]) => {
+  const handleJoin = (session: ListSession) => {
     navigate("/meeting-lobby", {
       state: {
         mentorName: session.mentorName,
@@ -104,8 +161,8 @@ export default function SessionDashboardPage() {
           </p>
         </div>
 
-        {/* ── Today's session banner ── */}
-        {todaySession && (
+        {/* ── Booked session banner ── */}
+        {nextSession && (
           <div
             className="relative rounded-2xl p-6 mb-8 overflow-hidden border"
             style={{
@@ -131,8 +188,8 @@ export default function SessionDashboardPage() {
               <div className="flex items-center gap-4">
                 <div className="relative">
                   <img
-                    src={todaySession.mentorPhoto}
-                    alt={todaySession.mentorName}
+                    src={nextSession.mentorPhoto}
+                    alt={nextSession.mentorName}
                     className="w-14 h-14 rounded-full object-cover object-top border-2"
                     style={{ borderColor: "var(--bg-surface)" }}
                   />
@@ -147,7 +204,7 @@ export default function SessionDashboardPage() {
                       className="text-xs font-semibold uppercase tracking-widest"
                       style={{ color: "var(--accent-text)" }}
                     >
-                      Today&apos;s Session
+                      {nextSession.live ? "Happening Now" : nextSession.status === "today" ? "Today\u2019s Session" : "Next Session"}
                     </span>
                     <span
                       className="flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border"
@@ -161,39 +218,39 @@ export default function SessionDashboardPage() {
                         className="w-1.5 h-1.5 rounded-full animate-pulse inline-block"
                         style={{ backgroundColor: "var(--accent)" }}
                       />
-                      Live Soon
+                      {nextLabel}
                     </span>
                   </div>
                   <h2 className="font-bold text-lg" style={{ color: "var(--text-primary)" }}>
-                    {todaySession.mentorName}
+                    {nextSession.mentorName}
                   </h2>
                   <p className="text-sm" style={{ color: "var(--text-muted)" }}>
-                    {todaySession.mentorRole} · {todaySession.mentorCompany}
+                    {nextSession.mentorRole} · {nextSession.mentorCompany}
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-6">
                 <div className="text-center">
-                  <p className="text-xs mb-0.5" style={{ color: "var(--accent-text)" }}>Time</p>
-                  <p className="font-bold text-base" style={{ color: "var(--text-primary)" }}>
-                    {todaySession.time}
+                  <p className="text-xs mb-0.5 whitespace-nowrap" style={{ color: "var(--accent-text)" }}>{formatShortDate(nextSession.start)}</p>
+                  <p className="font-bold text-base whitespace-nowrap" style={{ color: "var(--text-primary)" }}>
+                    {nextSession.time}
                   </p>
                 </div>
                 <div className="text-center">
                   <p className="text-xs mb-0.5" style={{ color: "var(--accent-text)" }}>Duration</p>
                   <p className="font-bold text-base" style={{ color: "var(--text-primary)" }}>
-                    {todaySession.duration}
+                    {nextSession.duration}
                   </p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => handleJoin(todaySession)}
+                  onClick={() => handleJoin(nextSession)}
                   className="flex items-center gap-2 px-6 py-3 rounded-xl text-white font-bold text-sm transition-all cursor-pointer whitespace-nowrap hover:opacity-90 active:scale-95"
                   style={{ backgroundColor: "var(--accent)" }}
                 >
                   <i className="ri-video-line" />
-                  Join Now
+                  {nextSession.live ? "Join Now" : "Pre-Join"}
                 </button>
               </div>
             </div>
