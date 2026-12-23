@@ -2,6 +2,10 @@
 
 Newest first. Entries are added by `npm run version:small` and `npm run version:feature`.
 
+## v1.4 (2026-12-23)
+
+- Small change: Tasks: the quiz opens only after every sub-task is done, and wrong answers must be retried. Sessions: the booking calendar uses real dates, and the booked date, day and time now show the same everywhere.
+
 ## v1.3 (2026-12-16)
 
 - Small change: Meeting lobby: HD Quality now changes the camera resolution, and Test Audio checks the speaker and microphone.

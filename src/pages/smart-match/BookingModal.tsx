@@ -1,5 +1,15 @@
-import { useState } from "react";
-import { calendarDays, timeSlotsPerDate } from "@/mocks/mentors";
+import { useMemo, useState } from "react";
+import {
+  BOOKING_WINDOW_DAYS,
+  atTime,
+  availableSlots,
+  dayKey,
+  formatLongDate,
+  formatShortDate,
+  formatTime,
+  saveBooking,
+  timeZoneName,
+} from "@/lib/booking";
 
 interface Mentor {
   name: string;
@@ -11,29 +21,44 @@ interface Mentor {
 interface BookingModalProps {
   mentor: Mentor;
   onClose: () => void;
-  onConfirm: (date: string, time: string) => void;
+  /** Called with the booked start time after the confirmation shows */
+  onConfirm: (start: Date) => void;
 }
 
 const weekDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export default function BookingModal({ mentor, onClose, onConfirm }: BookingModalProps) {
-  const [selectedDate, setSelectedDate] = useState<number | null>(null);
+  const [now] = useState(() => new Date());
+  const [selectedDay, setSelectedDay] = useState<Date | null>(null);
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
 
+  // From the start of this week to the end of the booking window, in whole weeks
+  const days = useMemo(() => {
+    const first = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay());
+    const last = new Date(now.getFullYear(), now.getMonth(), now.getDate() + BOOKING_WINDOW_DAYS);
+    const count = Math.ceil((last.getTime() - first.getTime()) / 86_400_000 / 7) * 7 + 1;
+    return Array.from({ length: count }, (_, i) => {
+      const day = new Date(first.getFullYear(), first.getMonth(), first.getDate() + i);
+      return { day, slots: availableSlots(day, now) };
+    }).filter((d, i, all) => i < all.length - 1 || d.day.getDay() !== 0);
+  }, [now]);
+
+  const monthLabel = useMemo(() => {
+    const first = days[0].day.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+    const last = days[days.length - 1].day.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+    return first === last ? first : `${first.split(" ")[0]} – ${last}`;
+  }, [days]);
+
+  const slots = selectedDay ? availableSlots(selectedDay, now) : [];
+  const start = selectedDay && selectedTime ? atTime(selectedDay, selectedTime) : null;
+  const zone = timeZoneName();
+
   const handleConfirm = () => {
+    if (!start) return;
     setConfirmed(true);
-    localStorage.setItem("mentorAI_bookedMentor", JSON.stringify({
-      name: mentor.name,
-      role: mentor.role,
-      company: mentor.company,
-      photo: mentor.photo,
-      date: `April ${selectedDate}, 2026`,
-      time: selectedTime ?? "",
-    }));
-    setTimeout(() => {
-      onConfirm(`April ${selectedDate}, 2026`, selectedTime ?? "");
-    }, 2000);
+    saveBooking(mentor, start);
+    setTimeout(() => onConfirm(start), 2000);
   };
 
   return (
@@ -47,7 +72,9 @@ export default function BookingModal({ mentor, onClose, onConfirm }: BookingModa
             </div>
             <h3 className="text-2xl font-bold mb-2" style={{ color: "var(--text-primary)" }}>Session Booked!</h3>
             <p className="text-sm" style={{ color: "var(--text-muted)" }}>
-              Your session with <strong style={{ color: "var(--text-primary)" }}>{mentor.name}</strong> on April {selectedDate} at {selectedTime} is confirmed.
+              Your session with <strong style={{ color: "var(--text-primary)" }}>{mentor.name}</strong> on{" "}
+              <strong style={{ color: "var(--text-primary)" }}>{start ? `${formatLongDate(start)} at ${formatTime(start)}` : ""}</strong>{" "}
+              {zone} is confirmed.
             </p>
           </div>
         ) : (
@@ -68,32 +95,40 @@ export default function BookingModal({ mentor, onClose, onConfirm }: BookingModa
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               {/* Calendar */}
               <div>
-                <p className="text-sm font-semibold mb-3" style={{ color: "var(--text-primary)" }}>Select a Date — April 2026</p>
+                <p className="text-sm font-semibold mb-3" style={{ color: "var(--text-primary)" }}>Select a Date — {monthLabel}</p>
                 <div className="grid grid-cols-7 gap-1 mb-2">
                   {weekDays.map((d) => (
                     <div key={d} className="text-center text-xs font-medium py-1" style={{ color: "var(--text-muted)" }}>{d}</div>
                   ))}
                 </div>
                 <div className="grid grid-cols-7 gap-1">
-                  {[1, 2, 3, 4, 5, 6].map((i) => <div key={`e${i}`} />)}
-                  {calendarDays.map((day) => (
-                    <button
-                      key={day.date}
-                      type="button"
-                      disabled={!day.available}
-                      onClick={() => { if (day.available) { setSelectedDate(day.date); setSelectedTime(null); } }}
-                      className="aspect-square rounded-lg text-sm font-medium transition-all cursor-pointer"
-                      style={
-                        !day.available
-                          ? { backgroundColor: "var(--bg-elevated)", color: "var(--text-muted)", cursor: "not-allowed" }
-                          : selectedDate === day.date
-                          ? { backgroundColor: "var(--accent)", color: "#fff" }
-                          : { color: "var(--text-primary)" }
-                      }
-                    >
-                      {day.date}
-                    </button>
-                  ))}
+                  {days.map(({ day, slots: daySlots }) => {
+                    const available = daySlots.length > 0;
+                    const selected = selectedDay !== null && dayKey(day) === dayKey(selectedDay);
+                    const isToday = dayKey(day) === dayKey(now);
+                    const isPast = day < new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                    return (
+                      <button
+                        key={dayKey(day)}
+                        type="button"
+                        disabled={!available}
+                        aria-label={`${formatLongDate(day)}${available ? `, ${daySlots.length} slot${daySlots.length > 1 ? "s" : ""}` : ", unavailable"}`}
+                        aria-pressed={selected}
+                        onClick={() => { setSelectedDay(day); setSelectedTime(null); }}
+                        className="aspect-square rounded-lg text-sm font-medium transition-all cursor-pointer flex flex-col items-center justify-center leading-none"
+                        style={
+                          selected
+                            ? { backgroundColor: "var(--accent)", color: "#fff" }
+                            : !available
+                            ? { backgroundColor: isPast ? "transparent" : "var(--bg-elevated)", color: "var(--text-muted)", cursor: "not-allowed", opacity: isPast ? 0.5 : 1 }
+                            : { color: "var(--text-primary)", boxShadow: "inset 0 0 0 1px var(--border)" }
+                        }
+                      >
+                        {day.getDate()}
+                        {isToday && <span className="mt-0.5 w-1 h-1 rounded-full" style={{ backgroundColor: selected ? "#fff" : "var(--accent)" }} />}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -107,12 +142,12 @@ export default function BookingModal({ mentor, onClose, onConfirm }: BookingModa
                   </span>
                 </div>
 
-                {!selectedDate ? (
+                {!selectedDay ? (
                   <div className="flex flex-col items-center justify-center h-40 text-center" style={{ color: "var(--text-muted)" }}>
                     <i className="ri-calendar-line text-3xl mb-2" style={{ color: "var(--border)" }} />
                     <p className="text-sm">Pick a date to see<br />available windows</p>
                   </div>
-                ) : (timeSlotsPerDate[selectedDate] ?? []).length === 0 ? (
+                ) : slots.length === 0 ? (
                   <div className="flex flex-col items-center justify-center h-40 text-center" style={{ color: "var(--text-muted)" }}>
                     <i className="ri-close-circle-line text-3xl mb-2" style={{ color: "var(--border)" }} />
                     <p className="text-sm">No slots on this day.<br />Try another date.</p>
@@ -120,7 +155,7 @@ export default function BookingModal({ mentor, onClose, onConfirm }: BookingModa
                 ) : (
                   <>
                     <div className="grid grid-cols-2 gap-2">
-                      {(timeSlotsPerDate[selectedDate] ?? []).map((slot) => (
+                      {slots.map((slot) => (
                         <button
                           key={slot}
                           type="button"
@@ -137,7 +172,7 @@ export default function BookingModal({ mentor, onClose, onConfirm }: BookingModa
                     </div>
                     <p className="mt-3 text-xs flex items-center gap-1" style={{ color: "var(--text-muted)" }}>
                       <i className="ri-information-line" />
-                      {(timeSlotsPerDate[selectedDate] ?? []).length} slot{(timeSlotsPerDate[selectedDate] ?? []).length > 1 ? "s" : ""} available — book early
+                      {formatShortDate(selectedDay)} · {slots.length} slot{slots.length > 1 ? "s" : ""} · times in {zone}
                     </p>
                   </>
                 )}
@@ -155,11 +190,11 @@ export default function BookingModal({ mentor, onClose, onConfirm }: BookingModa
             <button
               type="button"
               onClick={handleConfirm}
-              disabled={!selectedDate || !selectedTime}
+              disabled={!start}
               className="w-full mt-5 py-4 rounded-xl bg-gradient-to-r from-violet-600 to-violet-500 text-white font-bold text-sm hover:from-violet-700 hover:to-violet-600 transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
             >
               Confirm Booking
-              {selectedDate && selectedTime && ` — Apr ${selectedDate} at ${selectedTime}`}
+              {start && ` — ${formatShortDate(start)} at ${formatTime(start)}`}
             </button>
           </div>
         )}

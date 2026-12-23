@@ -79,6 +79,12 @@ export default function TaskDetailScreen({ task, onSubTaskToggle, onTaskComplete
     panelRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   }, [flowStep]);
 
+  // Unticking a sub-task closes the quiz and completion steps again
+  useEffect(() => {
+    if (!allSubsDone && (flowStep === "quiz" || flowStep === "complete")) setFlowStep("overview");
+    if (!allSubsDone) setCompleteUnlocked(false);
+  }, [allSubsDone, flowStep]);
+
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [tutorMessages, tutorTyping]);
@@ -90,14 +96,22 @@ export default function TaskDetailScreen({ task, onSubTaskToggle, onTaskComplete
     setAnsweredCorrect(correct);
   };
 
+  const handleRetryQuestion = () => {
+    setSelectedAnswer(null);
+    setAnsweredCorrect(null);
+  };
+
   const handleNextQuestion = () => {
+    if (!answeredCorrect) return; // every answer must be right to pass
     if (quizIdx < questions.length - 1) {
       setQuizIdx((p) => p + 1);
       setSelectedAnswer(null);
       setAnsweredCorrect(null);
-    } else {
+    } else if (allSubsDone) {
       setCompleteUnlocked(true);
       setFlowStep("complete");
+    } else {
+      setFlowStep("overview");
     }
   };
 
@@ -132,8 +146,9 @@ export default function TaskDetailScreen({ task, onSubTaskToggle, onTaskComplete
 
   const isTabClickable = (tabId: FlowStep) => {
     if (tabId === "overview" || tabId === "learn") return true;
-    if (tabId === "quiz") return quizUnlocked || completeUnlocked || allSubsDone;
-    if (tabId === "complete") return completeUnlocked;
+    // The quiz checks what the practical sub-tasks taught, so it opens only after all of them
+    if (tabId === "quiz") return allSubsDone;
+    if (tabId === "complete") return completeUnlocked && allSubsDone;
     return false;
   };
 
@@ -186,14 +201,17 @@ export default function TaskDetailScreen({ task, onSubTaskToggle, onTaskComplete
                 key={tab.id}
                 type="button"
                 onClick={() => { if (clickable) setFlowStep(tab.id); }}
+                aria-disabled={!clickable}
+                title={!clickable ? (tab.id === "quiz" ? "Finish every sub-task to unlock the quiz" : "Pass the quiz to finish this task") : undefined}
                 className={`flex items-center gap-1.5 px-3 py-3 text-xs font-medium border-b-2 transition-all whitespace-nowrap ${
                   isActive ? `${style.tabActive} bg-transparent` : clickable ? "border-transparent cursor-pointer" : "border-transparent cursor-not-allowed"
                 }`}
-                style={!isActive ? { color: clickable ? "var(--text-muted)" : "var(--text-disabled)" } : {}}
+                style={!isActive ? { color: "var(--text-muted)", opacity: clickable ? 1 : 0.45 } : {}}
               >
                 <i className={`${tab.icon} text-sm`} />
                 {tab.label}
                 {isDone && !isActive && <i className="ri-check-line text-emerald-500 text-xs" />}
+                {!clickable && <i className="ri-lock-line text-xs" aria-label="Locked" />}
               </button>
             );
           })}
@@ -222,9 +240,9 @@ export default function TaskDetailScreen({ task, onSubTaskToggle, onTaskComplete
                   {task.subTasks.map((sub, idx) => (
                     <div
                       key={sub.id}
-                      className="flex items-center gap-3 p-3.5 rounded-xl border transition-all cursor-pointer"
+                      className={`flex items-center gap-3 p-3.5 rounded-xl border transition-all ${task.done ? "cursor-default" : "cursor-pointer"}`}
                       style={{ backgroundColor: sub.done ? "var(--bg-elevated)" : "var(--bg-surface)", borderColor: "var(--border)" }}
-                      onClick={() => onSubTaskToggle(sub.id)}
+                      onClick={() => { if (!task.done) onSubTaskToggle(sub.id); }}
                     >
                       <div className="w-6 h-6 flex items-center justify-center shrink-0">
                         {sub.done ? (
@@ -269,16 +287,29 @@ export default function TaskDetailScreen({ task, onSubTaskToggle, onTaskComplete
                   <p className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>AI Tutor</p>
                   <p className="text-xs" style={{ color: "var(--text-muted)" }}>Ask anything about this task</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (questions.length > 0) { setQuizUnlocked(true); setFlowStep("quiz"); }
-                    else { setCompleteUnlocked(true); setFlowStep("complete"); }
-                  }}
-                  className={`ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-white text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${style.btn}`}
-                >
-                  {questions.length > 0 ? "I'm ready — Take Quiz →" : "Complete →"}
-                </button>
+                {allSubsDone ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (questions.length > 0) { setQuizUnlocked(true); setFlowStep("quiz"); }
+                      else { setCompleteUnlocked(true); setFlowStep("complete"); }
+                    }}
+                    className={`ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-white text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${style.btn}`}
+                  >
+                    {questions.length > 0 ? "I'm ready — Take Quiz →" : "Complete →"}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setFlowStep("overview")}
+                    title="Finish every sub-task to unlock the quiz"
+                    className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer whitespace-nowrap"
+                    style={{ borderColor: "var(--border)", color: "var(--text-secondary)", backgroundColor: "var(--bg-surface)" }}
+                  >
+                    <i className="ri-lock-line" />
+                    Finish sub-tasks first ({doneSubs}/{task.subTasks.length})
+                  </button>
+                )}
               </div>
 
               <div className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-4">
@@ -425,9 +456,16 @@ export default function TaskDetailScreen({ task, onSubTaskToggle, onTaskComplete
                 </div>
               )}
 
-              {answeredCorrect !== null && (
+              {answeredCorrect === true && (
                 <button type="button" onClick={handleNextQuestion} className={`w-full py-3 rounded-xl text-white font-semibold text-sm transition-all cursor-pointer whitespace-nowrap ${style.btn}`}>
                   {quizIdx < questions.length - 1 ? "Next Question →" : "Finish Quiz →"}
+                </button>
+              )}
+
+              {answeredCorrect === false && (
+                <button type="button" onClick={handleRetryQuestion} className={`w-full py-3 rounded-xl text-white font-semibold text-sm transition-all cursor-pointer whitespace-nowrap ${style.btn}`}>
+                  <i className="ri-restart-line mr-1.5" />
+                  Try Again
                 </button>
               )}
 
@@ -440,7 +478,7 @@ export default function TaskDetailScreen({ task, onSubTaskToggle, onTaskComplete
           )}
 
           {/* COMPLETE */}
-          {flowStep === "complete" && (
+          {flowStep === "complete" && allSubsDone && (
             <div className="p-6 flex flex-col items-center text-center gap-5">
               <div className="w-20 h-20 rounded-full flex items-center justify-center" style={{ backgroundColor: "var(--success-light)" }}>
                 <i className="ri-checkbox-circle-fill text-4xl" style={{ color: "var(--success)" }} />
@@ -448,7 +486,7 @@ export default function TaskDetailScreen({ task, onSubTaskToggle, onTaskComplete
               <div>
                 <h3 className="text-xl font-bold mb-2" style={{ color: "var(--text-primary)" }}>Task Complete!</h3>
                 <p className="text-sm max-w-sm leading-relaxed" style={{ color: "var(--text-muted)" }}>
-                  You&apos;ve finished all sub-tasks, reviewed the learning material, and passed the verification check.
+                  You&apos;ve finished all {task.subTasks.length} sub-tasks{questions.length > 0 ? " and answered every quiz question correctly" : ""}.
                 </p>
               </div>
 

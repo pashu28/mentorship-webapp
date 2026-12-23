@@ -9,6 +9,7 @@ import { mainTasks as initialTasks, goalRingsData, type MainTask } from "@/mocks
 import { BADGE_DEFS, CREDITS_PER_TASK } from "@/mocks/achievements";
 import { useTheme } from "@/hooks/useTheme";
 import { mentorPhoto } from "@/mocks/mentorPhotos";
+import { formatShortDate, sessionStatus, useBooking, useNow } from "@/lib/booking";
 
 function calcCredits(tasksCompleted: number): number {
   const fromTasks = tasksCompleted * CREDITS_PER_TASK;
@@ -99,7 +100,10 @@ function loadTasks(): MainTask[] {
     const raw = localStorage.getItem(TASKS_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as MainTask[];
-      if (parsed && parsed.length === initialTasks.length) return parsed;
+      if (parsed && parsed.length === initialTasks.length) {
+        // Older versions let a task be marked done with unfinished sub-tasks; reopen those
+        return parsed.map((t) => (t.done && t.subTasks.some((s) => !s.done) ? { ...t, done: false } : t));
+      }
     }
   } catch (_) { /* ignore */ }
   return initialTasks.map((t) => ({ ...t, subTasks: t.subTasks.map((s) => ({ ...s })) }));
@@ -151,6 +155,12 @@ export default function TaskDashboardPage() {
       localStorage.removeItem("task_total_completed");
     } catch (_) { /* ignore */ }
   }, []);
+
+  const booking = useBooking();
+  const now = useNow();
+  const bookedStart = booking ? new Date(booking.startsAt) : null;
+  const bookedEnded = booking && bookedStart ? sessionStatus(bookedStart, booking.durationMin, now) === "past" : false;
+  const sessionText = booking && bookedStart ? `${formatShortDate(bookedStart)} · ${booking.time}` : "No session booked";
 
   const [tasks, setTasks] = useState<MainTask[]>(loadTasks);
   const [selectedTask, setSelectedTask] = useState<MainTask | null>(null);
@@ -209,6 +219,8 @@ export default function TaskDashboardPage() {
   }, [lockTooltip]);
 
   const handleTaskComplete = useCallback((taskId: string) => {
+    const target = tasks.find((t) => t.id === taskId);
+    if (!target || target.done || target.subTasks.some((s) => !s.done)) return;
     setTasks((prev) => {
       const next = prev.map((t) => (t.id === taskId ? { ...t, done: true } : t));
       saveTasks(next);
@@ -249,7 +261,7 @@ export default function TaskDashboardPage() {
   const handleSubTaskToggle = (taskId: string, subId: string) => {
     setTasks((prev) => {
       const next = prev.map((t) =>
-        t.id === taskId
+        t.id === taskId && !t.done
           ? { ...t, subTasks: t.subTasks.map((s) => (s.id === subId ? { ...s, done: !s.done } : s)) }
           : t
       );
@@ -377,7 +389,7 @@ export default function TaskDashboardPage() {
                   </span>
                   <span className="flex items-center gap-1 text-xs font-medium" style={{ color: "var(--text-muted)" }}>
                     <i className="ri-calendar-event-line text-xs" />
-                    Session: Apr 14, 2026
+                    {booking ? (bookedEnded ? "Last session: " : "Next session: ") : ""}{sessionText}
                   </span>
                   <span className="flex items-center gap-1 text-xs font-medium" style={{ color: "var(--text-muted)" }}>
                     <i className="ri-task-line text-xs" />
@@ -950,8 +962,8 @@ export default function TaskDashboardPage() {
                         <i className="ri-calendar-event-fill text-white text-sm" />
                       </div>
                       <div>
-                        <p className="text-xs font-semibold" style={{ color: "var(--text-primary)" }}>Next Session</p>
-                        <p className="text-xs" style={{ color: "var(--text-muted)" }}>Apr 14 · 10:00 AM</p>
+                        <p className="text-xs font-semibold" style={{ color: "var(--text-primary)" }}>{bookedEnded ? "Last Session" : "Next Session"}</p>
+                        <p className="text-xs" style={{ color: "var(--text-muted)" }}>{sessionText}</p>
                       </div>
                       <i className="ri-arrow-right-s-line ml-auto" style={{ color: "var(--text-muted)" }} />
                     </button>

@@ -127,7 +127,7 @@ export default function SmartMatchPage() {
         <BookingModal
           mentor={selectedMentor}
           onClose={() => setSelectedMentor(null)}
-          onConfirm={(_date, _time) => {
+          onConfirm={() => {
             setSelectedMentor(null);
             navigate("/session-dashboard");
           }}

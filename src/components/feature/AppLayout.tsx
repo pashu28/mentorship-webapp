@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { AppVersion } from "./AppVersion";
+import { formatShortDate, relativeLabel, sessionStatus, useBooking, useNow } from "@/lib/booking";
 
 const NAV_ITEMS = [
   { label: "My Sessions",       icon: "ri-calendar-schedule-line", activeIcon: "ri-calendar-schedule-fill", path: "/session-dashboard" },
@@ -36,9 +37,10 @@ const MOCK_NOTIFICATIONS: Notification[] = [
     icon: "ri-video-line",
     iconColor: "text-violet-500",
     iconBg: "bg-[var(--accent-light)]",
-    title: "Session in 30 minutes",
-    desc: "Your session with Sarah Chen starts at 10:00 AM.",
-    time: "Just now",
+    // Filled in from the mentee's booking, and hidden when there is none
+    title: "Upcoming session",
+    desc: "",
+    time: "",
     unread: true,
   },
   {
@@ -93,7 +95,22 @@ export default function AppLayout({ children }: AppLayoutProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [notifications, setNotifications] = useState<Notification[]>(MOCK_NOTIFICATIONS);
+  const [notificationState, setNotifications] = useState<Notification[]>(MOCK_NOTIFICATIONS);
+  const booking = useBooking();
+  const now = useNow(60_000);
+  const bookedStart = booking ? new Date(booking.startsAt) : null;
+  const showSessionNote = booking && bookedStart && sessionStatus(bookedStart, booking.durationMin, now) !== "past";
+  const notifications = notificationState.flatMap((n) => {
+    if (n.id !== 1) return [n];
+    if (!showSessionNote || !booking || !bookedStart) return [];
+    const when = relativeLabel(bookedStart, booking.durationMin, now);
+    return [{
+      ...n,
+      title: when.startsWith("Starts in") || when.startsWith("Live") || when.startsWith("Starting") ? `Session: ${when.toLowerCase()}` : "Upcoming session",
+      desc: `Your session with ${booking.name} is on ${formatShortDate(bookedStart)} at ${booking.time}.`,
+      time: when,
+    }];
+  });
   const menuRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
 

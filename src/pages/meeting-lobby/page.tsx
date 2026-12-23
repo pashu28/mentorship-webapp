@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { mentorPhoto, DEFAULT_MENTOR_PHOTO } from "@/mocks/mentorPhotos";
 import { useBackgroundBlur } from "@/lib/backgroundBlur";
+import { loadBooking } from "@/lib/booking";
 import { useAudioTest } from "@/hooks/useAudioTest";
 import AudioTestPanel from "./AudioTestPanel";
 import { loadCameraPrefs, saveCameraPrefs, openCamera, stopStream, type CameraFacing } from "@/lib/camera";
@@ -64,36 +65,24 @@ interface LobbyState {
 }
 
 function getBookedMentor(): LobbyState {
-  try {
-    const raw = localStorage.getItem("mentorAI_bookedMentor");
-    if (raw) {
-      const m = JSON.parse(raw) as {
-        name?: string; mentorName?: string;
-        role?: string; mentorRole?: string;
-        company?: string; mentorCompany?: string;
-        photo?: string; mentorPhoto?: string;
-        date?: string; time?: string;
-      };
-      const resolvedName = m.name ?? m.mentorName ?? "";
-      if (resolvedName) {
-        return {
-          mentorName: resolvedName,
-          mentorRole: m.role ?? m.mentorRole ?? "Mentor",
-          mentorCompany: m.company ?? m.mentorCompany ?? "",
-          mentorPhoto: mentorPhoto(resolvedName, m.photo ?? m.mentorPhoto),
-          date: m.date ?? "April 14, 2026",
-          time: m.time ?? "10:00 AM",
-        };
-      }
-    }
-  } catch (_) { /* ignore */ }
+  const booking = loadBooking();
+  if (booking) {
+    return {
+      mentorName: booking.name,
+      mentorRole: booking.role,
+      mentorCompany: booking.company,
+      mentorPhoto: mentorPhoto(booking.name, booking.photo),
+      date: booking.date,
+      time: booking.time,
+    };
+  }
   return {
     mentorName: "Your Mentor",
     mentorRole: "Mentor",
     mentorCompany: "",
     mentorPhoto: DEFAULT_MENTOR_PHOTO,
-    date: "April 14, 2026",
-    time: "10:00 AM",
+    date: "Not scheduled",
+    time: "—",
   };
 }
 
